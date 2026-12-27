@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_rm_access_preview_manager,Access Preview Manager,model_rm_access_preview,ribbon_medal.group_ribbon_medal_manager,1,1,1,1
