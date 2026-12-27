@@ -39,6 +39,12 @@ class AccessPreview(models.TransientModel):
 
         people = []
         model = self.env['res.partner']
+        labels = {
+            'name_eng': _('Nameplate (English)'),
+            'name_bng': _('Nameplate (Bengali)'),
+            'rm_cap_size': _('Cap Size'),
+            'rm_belt_size': _('Belt Size'),
+        }
         for key in (
             'name',
             'id_number',
@@ -47,6 +53,8 @@ class AccessPreview(models.TransientModel):
             'rank_id',
             'name_eng',
             'name_bng',
+            'rm_cap_size',
+            'rm_belt_size',
             'is_person',
             'rm_joining_date',
             'service_confirmation_date',
@@ -62,8 +70,9 @@ class AccessPreview(models.TransientModel):
             new = vals.get(key, old)
             if key in vals and field.type == 'many2one':
                 new = self.env[field.comodel_name].browse(new)
-            if key in vals or old or key in ('name', 'id_number', 'mobile', 'phone'):
-                people.append([field.string, display(old), display(new), 'Change' if key in vals else 'Keep'])
+            if key in vals or old or key in labels or key in ('name', 'id_number', 'mobile', 'phone'):
+                people.append([labels.get(key, field.string), display(old), display(new),
+                               'Change' if key in vals else 'Keep'])
 
         def ribbon(prb, year, attachment):
             return ' · '.join(

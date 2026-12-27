@@ -11,7 +11,10 @@ from odoo.addons.ribbon_medal.tools.bulk_order import _identifier, _mobile_key
 from ..policy import (
     Review,
     read_catalog,
+    RankIndex,
+    rank_values,
     history_values,
+    personnel_text_values,
     map_ribbon,
     choose,
     clean,
@@ -72,6 +75,9 @@ class ResPartner(models.Model):
         if any(not isinstance(r, dict) for r in rows):
             raise UserError('Expected holder records.')
         catalog = read_catalog()
+        ranks = None
+        if any('rank' in row or 'rank_source_id' in row for row in rows):
+            ranks = RankIndex(self.env['rm.ranks'].search([('active', '=', True)]))
         refs = {}
 
         def resolve(xid, model):
@@ -99,7 +105,7 @@ class ResPartner(models.Model):
                 with self.env.cr.savepoint():
                     if any(k and counts[i, k] > 1 for i, k in enumerate(values)):
                         raise Review('Duplicate holder, BP or number in this batch.')
-                    result = self._access_one(source, row, apply, resolve, catalog, plan)
+                    result = self._access_one(source, row, apply, resolve, catalog, plan, ranks)
             except (Review, UserError, IntegrityError) as error:
                 refs.clear()
                 msg = (
@@ -111,7 +117,7 @@ class ResPartner(models.Model):
             results.append([holder, *result])
         return results
 
-    def _access_one(self, source, row, apply, resolve, catalog, plan=None):
+    def _access_one(self, source, row, apply, resolve, catalog, plan=None, ranks=None):
         key = row_key(source, row.get('holder'))
         if row.get('duplicate'):
             raise Review('BP repeated in RibonHolder. Resolve source duplicates first.')
@@ -150,16 +156,11 @@ class ResPartner(models.Model):
             if partner and partner.mobile and partner.phone:
                 raise Review('Both phone fields already contain other numbers.')
             vals['phone' if partner and partner.mobile else 'mobile'] = phone
-        for src, dst in [
-            ('name', 'name'),
-            ('en', 'name_eng'),
-            ('bn', 'name_bng'),
-            ('email', 'email'),
-        ]:
-            value = clean(row.get(src))
-            if value:
-                vals[dst] = value
-        vals.update(history_values(row, partner['rm_note'] if partner else ''))
+        vals.update(personnel_text_values(row))
+        current_rank = partner['rank_id'].id if partner and partner['rank_id'] else False
+        rank_change, warning = rank_values(row, current_rank, ranks, resolve)
+        vals.update(rank_change)
+        vals.update(history_values(row, partner['rm_note'] if partner else '', warning))
         if not partner and not vals.get('name'):
             raise Review('Missing contact name.')
         for src, dst in [
@@ -243,6 +244,8 @@ class ResPartner(models.Model):
             if creates:
                 model.create([dict(v, person_id=pid) for v in creates])
         detail = 'Saved' if apply else 'Preview only'
+        if warning:
+            detail += ' | ' + warning
         if vals:
             detail += ' | Fields: ' + ', '.join(sorted(vals))
         if derived:
@@ -253,28 +256,16 @@ class ResPartner(models.Model):
 
     def _access_relations(self, row, vals, resolve):
         for key, field, model in [
-            ('rank', 'rank_id', 'rm.ranks'),
             ('unit', 'current_workplace', 'rm.unit'),
             ('batch', 'bcs_batch', 'rm.bcs.batch'),
         ]:
             token = clean(row.get(key))
             if not token:
                 continue
-            if key == 'rank' and _identifier(row.get('force')) == 'police':
-                token = {
-                    'addl ig': 'Add IGP',
-                    'addl sp': 'Add SP',
-                    'addl dig': 'Add DIG',
-                    'senior asp': 'SrASP',
-                }.get(_identifier(token), token)
             if token.startswith('@'):
                 obj = resolve(external_id(token[1:]), model)
             else:
                 domain = [('name', '=ilike', token)]
-                if key == 'rank':
-                    domain = ['|', ('code', '=ilike', token)] + domain
-                    if clean(row.get('force')):
-                        domain.insert(0, ('force_id.name', '=ilike', clean(row['force'])))
                 if '%' in token or '_' in token:
                     raise Review('Use @module.xml_id for ' + key)
                 obj = self.env[model].search(domain, limit=2)

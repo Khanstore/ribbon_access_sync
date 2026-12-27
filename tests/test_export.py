@@ -115,3 +115,76 @@ class TestAccessExport(TransactionCase):
         self.assertFalse(row.attachment_id)
         self.assertEqual(row.award_year, 2020)
         self.assertEqual(self.browser_preview().state, 'SAME')
+
+    def test_unmapped_rank_still_saves_both_acquisitions(self):
+        self.data.update(rank='Unknown', rank_source_id='990', force='Police',
+                         history_version='1', orders='0', pending='0', pins='0', velcro='0')
+        preview = self.browser_preview()
+        self.assertEqual(preview.state, 'NEW')
+        self.assertIn('ID: 990', preview.message)
+        preview.action_apply()
+        partner = preview.partner_id
+        self.assertFalse(partner.rank_id)
+        self.assertIn('Force: Police', partner.rm_note)
+        self.assertEqual(len(partner.personal_acquisition_ids), 2)
+        self.assertEqual(self.browser_preview().state, 'SAME')
+        self.data.update(rank='Sr SP', rank_source_id='93')
+        self.browser_preview().action_apply()
+        self.assertEqual(partner.rank_id.code, 'Sr SP')
+        self.data.update(rank='TI', rank_source_id='49')
+        self.browser_preview().action_apply()
+        self.assertEqual(partner.rank_id.code, 'Sr SP')
+        self.assertIn('existing rank kept', partner.rm_note)
+
+
+    def test_measurements_preview_and_reimport(self):
+        person = self.people.create({
+            'name': 'Demo & QA', 'id_number': self.data['bp'], 'is_person': True,
+            'name_eng': 'Old nameplate', 'rm_cap_size': 'M', 'rm_belt_size': '32',
+            'rm_note': 'Local access note', 'comment': '<p>Keep internal note</p>',
+        })
+        self.data.update(en='A. Rahman', bn='রহমান', cap='56 cm', belt='34 1/2 in',
+                         note='Access note', posting='Unit A', history_version='1',
+                         orders='7', pending='2', pins='3', velcro='4')
+        preview = self.browser_preview()
+        self.assertEqual(preview.state, 'UPDATE')
+        values = preview.snapshot['values']
+        self.assertEqual(values['rm_cap_size'], '56 cm')
+        self.assertEqual(values['rm_belt_size'], '34 1/2 in')
+        for label in ('Nameplate (English)', 'Nameplate (Bengali)', 'Cap Size', 'Belt Size'):
+            self.assertIn(label, preview.comparison)
+        self.assertEqual(person.rm_cap_size, 'M')
+        preview.action_apply()
+        self.assertEqual(preview.partner_id, person)
+        self.assertEqual(person.name_eng, 'A. Rahman')
+        self.assertEqual(person.name_bng, 'রহমান')
+        self.assertEqual(person.rm_cap_size, '56 cm')
+        self.assertEqual(person.rm_belt_size, '34 1/2 in')
+        self.assertIn('Local access note', person.rm_note)
+        self.assertIn('Notes: Access note', person.rm_note)
+        self.assertIn('Orders: 7', person.rm_note)
+        self.assertIn('Keep internal note', person.comment)
+        self.assertEqual(self.browser_preview().state, 'SAME')
+        self.assertEqual(len(person.personal_acquisition_ids), 2)
+
+        self.data.update(cap='  ', belt='', en='', bn='')
+        preview = self.browser_preview()
+        for key in ('rm_cap_size', 'rm_belt_size', 'name_eng', 'name_bng'):
+            self.assertNotIn(key, preview.snapshot['values'])
+        if preview.state == 'UPDATE':
+            preview.action_apply()
+        self.assertEqual(person.rm_cap_size, '56 cm')
+        self.assertEqual(person.rm_belt_size, '34 1/2 in')
+        self.assertEqual(person.name_eng, 'A. Rahman')
+        self.assertEqual(person.name_bng, 'রহমান')
+        self.assertEqual(len(person.personal_acquisition_ids), 2)
+
+    def test_measurements_on_new_contact(self):
+        self.data.update(en='A. Rahman', cap='L', belt='36')
+        result = self.send()
+        self.assertEqual(result[1], 'NEW', result)
+        person = self.people.browse(result[2])
+        self.assertEqual(person.name_eng, 'A. Rahman')
+        self.assertEqual(person.rm_cap_size, 'L')
+        self.assertEqual(person.rm_belt_size, '36')
+        self.assertEqual(self.send()[1], 'SAME')

@@ -1,0 +1,93 @@
+Force,RankID,SourceRank,Code
+Police,1,IGP,IGP
+Police,2,DIG,DIG
+Police,3,AIG,AIG
+Police,4,Addl IG,Add IGP
+Police,5,SP,SP
+Police,6,Addl SP,Add SP
+Police,7,ASP,ASP
+Police,8,Senior ASP,SrASP
+Police,9,Sergeant,Sgt
+Police,10,Inspector,Inspector
+Police,11,SI,SI
+Police,12,ASI,ASI
+Police,13,NK,NK
+Police,14,Constable,PC
+Police,15,DC,DC
+Police,16,ADC,ADC
+Police,17,AC,AC
+Police,18,Comissioner(addl Ig),Commissioner (Addl IG)
+Police,21,Addl DIG,Add DIG
+Police,24,ATSI,ATSI
+Police,25,TSI,TSI
+Police,49,TI,TI
+Police,50,ASI AB,ASI AB
+Police,51,SI AB,SI AB
+Police,84,NK,NK
+Police,89,commissioner (DIG),Commissioner (DIG)
+Police,93,Sr SP,Sr SP
+Ansar,19,Director,Director
+Ansar,20,DD,DD
+Ansar,35,DG,DG
+Ansar,36,ADG,ADG
+Ansar,37,DDG,DDG
+Ansar,38,Director,Director
+Ansar,39,DD,DD
+Ansar,40,District Commandant,District Commandant
+Ansar,41,Batalion Commandant,Battalion Commandant
+Ansar,42,Circle Adjutant,Circle Adjutant
+Ansar,43,Asst Adjutant,Asst Adjutant
+Ansar,44,TAVDO,TAVDO
+Ansar,45,TI,TI
+Ansar,46,PC,PC
+Ansar,47,APC,APC
+Ansar,48,Ansar,Ansar
+Ansar,88,AD,AD
+BGB,13,NK,NK
+BGB,77,Director,Director
+BGB,78,Asst. Director,Asst. Director
+BGB,79,Deputy Asst Director,Deputy Asst Director
+BGB,80,Subedar Major,Subedar Major
+BGB,81,subedar,subedar
+BGB,82,NK subedar,NK subedar
+BGB,83,Habildar,Habildar
+BGB,84,NK,NK
+BGB,85,Lance Nayek,Lance Nayek
+BGB,86,sepoy,sepoy
+BGB,87,Deputy Director,Deputy Director
+Army,22,Lt,Lt
+Army,23,Colonel,Colonel
+Army,52,Gen,Gen
+Army,53,Lt. Gen,Lt. Gen
+Army,54,Maj. Gen,Maj. Gen
+Army,55,Brig. Gen,Brig. Gen
+Army,56,BSM,BSM
+Army,57,Lt. Col,Lt. Col
+Army,58,Maj.,Maj.
+Army,59,Capt,Capt
+Army,60,RSM,RSM
+Army,61,2Lt,2Lt
+Army,62,H/Capt,H/Capt
+Army,63,H/Lt,H/Lt
+Army,64,MWO,MWO
+Army,65,SWO,SWO
+Army,66,WO,WO
+Army,67,BQMS,BQMS
+Army,68,RQMS,RQMS
+Army,69,CQMS,CQMS
+Army,70,CSM,CSM
+Army,71,Sgt,Sgt
+Army,72,Cpl,Cpl
+Army,73,L Cpl,L Cpl
+Army,74,Snk,Snk
+Navy,26,Admiral,Admiral
+Navy,27,Vice Admiral,Vice Admiral
+Navy,28,Rear Admiral,Rear Admiral
+Navy,29,Comodore,Commodore
+Navy,30,Captain,Captain
+Navy,31,Commander,Commander
+Navy,32,Lt Commander,Lt Commander
+Navy,33,Lieutenant,Lieutenant
+Navy,34,Sub Lieutenant,Sub Lieutenant
+Air force,91,MWO,MWO
+Scouts,92,ALT,ALT

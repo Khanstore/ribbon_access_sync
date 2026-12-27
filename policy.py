@@ -18,6 +18,27 @@ def clean(value):
     return str(value).strip()
 
 
+def personnel_text_values(row):
+    """Map nonempty Access text to existing Odoo contact fields.
+
+    Measurements are strings: preserve units, fractions and size labels.
+    Missing/blank incoming values must not clear the saved contact.
+    """
+    values = {}
+    for source, target in (
+        ('name', 'name'),
+        ('en', 'name_eng'),
+        ('bn', 'name_bng'),
+        ('cap', 'rm_cap_size'),
+        ('belt', 'rm_belt_size'),
+        ('email', 'email'),
+    ):
+        value = clean(row.get(source))
+        if value:
+            values[target] = value
+    return values
+
+
 def row_key(source, value):
     value = clean(value)
     if not re.fullmatch(r'[1-9][0-9]{0,17}', value):
@@ -137,13 +158,20 @@ def map_ribbon(row, catalog):
     return result
 
 
-def history_values(row, previous):
+def history_values(row, previous, warning=""):
     """Refresh only our delimited block. Preserve operator notes on either side."""
     start, end = '[MS ACCESS]', '[/MS ACCESS]'
     previous = previous or ''
     note = clean(row.get('note'))
+    if warning:
+        warning = warning.replace(start, '(MS ACCESS)').replace(end, '(/MS ACCESS)')
     if 'history_version' not in row:
-        return {'rm_note': note} if note and not previous else {}
+        if not warning:
+            return {'rm_note': note} if note and not previous else {}
+        text = previous or note
+        if warning not in text.splitlines():
+            text = (text + '\n' + warning).strip()
+        return {'rm_note': text}
     if clean(row['history_version']) != '1':
         raise Review('Unsupported order history format.')
 
@@ -164,6 +192,8 @@ def history_values(row, previous):
             raise Review('Access text contains a reserved note marker.')
         if value:
             lines.append(f'{label}: {value}')
+    if warning:
+        lines.append(warning)
     block = '\n'.join(lines + [end])
     if start in previous or end in previous:
         if previous.count(start) != 1 or previous.count(end) != 1 or previous.index(start) > previous.index(end):
@@ -172,3 +202,75 @@ def history_values(row, previous):
     else:
         text = block if not previous.strip() or previous.strip() == note else previous + '\n\n' + block
     return dict(rm_note=text, rm_access_pins=count('pins'), rm_access_velcro=count('velcro'))
+
+
+def rank_key(text):
+    return ' '.join(clean(text).casefold().split())
+
+
+class RankIndex:
+    """Per-request index. Only a unique active candidate in the source force is usable."""
+
+    def __init__(self, ranks):
+        self.entries = {}
+        self.aliases = {}
+        self.targets = {}
+        with Path(__file__).with_name('rank_map.csv').open(encoding='utf-8-sig', newline='') as file:
+            for item in csv.DictReader(file):
+                force, label, code = (rank_key(item[k]) for k in ('Force', 'SourceRank', 'Code'))
+                key = force, item['RankID']
+                if key in self.entries:
+                    raise Review('Duplicate force and rank ID in rank_map.csv.')
+                self.entries[key] = label, code
+                self.aliases.setdefault((force, label), set()).add(code)
+        for rank in ranks:
+            if rank.active:
+                for value in (rank.name, rank.code):
+                    if value:
+                        self.targets.setdefault((rank_key(rank.force_id.name), rank_key(value)), set()).add(rank.id)
+
+    def match(self, row, resolve):
+        force = rank_key(row.get('force'))
+        rid = clean(row.get('rank_source_id'))
+        token = clean(row.get('rank'))
+        label = rank_key(token)
+        if not force:
+            return None, 'missing force'
+        if token.startswith('@'):
+            try:
+                obj = resolve(external_id(token[1:]), 'rm.ranks')
+            except Review:
+                return None, 'unknown external ID'
+            if rank_key(obj.force_id.name) != force:
+                return None, 'external ID belongs to another force'
+            return obj.id, ''
+        mapped = self.entries.get((force, rid))
+        if mapped:
+            expected, code = mapped
+            if label and label not in (expected, code):
+                return None, 'ID and name disagree'
+            keys = {code, expected}
+        elif not label:
+            return None, 'missing rank'
+        else:
+            keys = {label} | self.aliases.get((force, label), set())
+        candidates = set()
+        for key in keys:
+            candidates.update(self.targets.get((force, key), ()))
+        if len(candidates) == 1:
+            return next(iter(candidates)), ''
+        return None, 'ambiguous rank' if candidates else 'unmapped rank'
+
+
+def rank_values(row, current_id, index, resolve):
+    if not any(key in row for key in ('rank', 'rank_source_id')):
+        return {}, ''
+    target, reason = index.match(row, resolve)
+    if target and not current_id:
+        return {'rank_id': target}, ''
+    if target == current_id and target:
+        return {}, ''
+    label, rid, force = (clean(row.get(k)) or '-' for k in ('rank', 'rank_source_id', 'force'))
+    source = f'Rank: {label} | ID: {rid} | Force: {force}'
+    action = 'existing rank kept' if current_id else 'rank left blank'
+    return {}, f'{source} ({reason or "different rank"}, {action})'
